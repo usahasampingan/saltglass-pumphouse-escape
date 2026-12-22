@@ -8,8 +8,8 @@ export const LAYOUT = {
   scene: { x: 24, y: 84, w: 880, h: 556 },
   rail: { x: 928, y: 84, w: 328, h: 556 },
   message: { x: 24, y: 656, w: 880, h: 120 },
-  gauge: { x: 846, y: 120, w: 34, h: 430 },
-  rings: { cx: 400, cy: 368, radii: [224, 162, 102] }, // outer ring = 448px ≈ 35% of frame
+  gauge: { x: 838, y: 120, w: 44, h: 430 },
+  rings: { cx: 400, cy: 368, radii: [256, 185, 116] }, // outer ring = 512px ≈ 40% of frame
 };
 
 export const ROOMS = {
@@ -39,10 +39,10 @@ export const HOTSPOTS = {
     H('boat', 'Keeper\'s boat', 590, 250, 240, 150, 'Chained until the spillway opens'),
   ],
   valve: [
-    H('valveRings', 'Valve rings', 176, 144, 448, 448, 'Click a ring to turn it'),
-    H('powerPanel', 'Power panel', 672, 170, 150, 190, 'Wants crank + dry fuse'),
-    H('lockRings', 'LOCK RINGS', 672, 392, 150, 56, 'Haul the locking bar'),
-    H('drain', 'Drain wheel', 672, 472, 150, 110, 'Free once valves balance'),
+    H('valveRings', 'Valve rings', 144, 112, 512, 512, 'Click a ring to turn it'),
+    H('powerPanel', 'Power panel', 690, 170, 132, 190, 'Wants crank + dry fuse'),
+    H('lockRings', 'LOCK RINGS', 690, 392, 132, 56, 'Haul the locking bar'),
+    H('drain', 'Drain wheel', 690, 472, 132, 110, 'Free once valves balance'),
   ],
   telegraph: [
     H('receiver', 'Telegraph receiver', 300, 240, 300, 220, 'Click to listen'),

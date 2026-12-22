@@ -1,15 +1,18 @@
 // RoomSceneRenderer — all of Saltglass Pumphouse is drawn here, Canvas 2D,
 // no images: wet slate, warm brass and cyan tidewater in three tones.
-// The start screen doubles as the cover hero and is composed to read at
-// thumbnail size: huge title, one stakes strip, the pumphouse silhouette
-// with its brass valve ring, a glowing escape hatch as the focal point,
-// the lit lantern tower behind its red 2.40 m line, cyan floodwater, and
-// the three mode cards. In game, the HUD carries a "NEXT:" objective line
-// derived from the puzzle DAG, so the next open lock is always named.
+// The cover frame is mid-solve gameplay, composed to read at thumbnail
+// size: the three brass valve rings fill ~40% of the frame with one ring
+// locked true, cyan floodwater climbs the floor, the TIDE gauge reads
+// 1.45m / 2.40m, and the satchel + clue ledger rail stays legible. The
+// start screen (pumphouse silhouette, escape hatch, mode cards) is for
+// players choosing a mode. In game, the HUD carries a "NEXT:" objective
+// line derived from the puzzle DAG, and the keeper's journal (J) opens
+// as a drawer of earned clues over the room.
 
 import { LAYOUT, ROOMS, ROOM_ORDER, ROOM_GRAPH, hotspotsFor } from '../interaction/HotspotController.js';
 import { ITEMS, SATCHEL_CAPACITY } from '../inventory/InventoryCombiner.js';
 import { ledgerRows, cluesRevealed, ledgerFootnote } from '../clues/ClueDependencyLedger.js';
+import { journalEntries, journalBlankPages, roomProgress, ROOM_PUZZLES } from '../clues/KeeperJournal.js';
 import { deriveCodes, ROMAN, FREQUENCIES, nodesDone, PUZZLE_GRAPH, objectiveFor } from '../puzzles/PuzzleChainEngine.js';
 import { MODES, modeOf, isBlackout, outcomeSummary, TIDE_LIMIT_M } from '../modes/TideStakesAndHints.js';
 
@@ -23,8 +26,9 @@ export const PALETTE = {
 export const UI = {
   prev: { x: 836, y: 14, w: 44, h: 40 },
   next: { x: 888, y: 14, w: 44, h: 40 },
-  hint: { x: 628, y: 718, w: 128, h: 44 },
-  map: { x: 768, y: 718, w: 128, h: 44 },
+  hint: { x: 492, y: 714, w: 124, h: 40 },
+  journal: { x: 624, y: 714, w: 132, h: 40 },
+  map: { x: 764, y: 714, w: 132, h: 40 },
   restart: { x: 1028, y: 718, w: 228, h: 44 },
 };
 
@@ -153,7 +157,7 @@ function drawWater(ctx, state, t) {
 function drawGauge(ctx, state) {
   const g = LAYOUT.gauge;
   panel(ctx, g.x - 8, g.y - 44, g.w + 52, g.h + 118, 'rgba(12,18,25,0.88)', PALETTE.brassDark);
-  text(ctx, 'TIDE', g.x + g.w / 2 + 18, g.y - 24, 17, PALETTE.brassBright, 'center');
+  text(ctx, 'TIDE', g.x + g.w / 2 + 18, g.y - 24, 20, PALETTE.brassBright, 'center');
   ctx.fillStyle = '#0a0f16';
   rr(ctx, g.x, g.y, g.w, g.h, 8); ctx.fill();
   const frac = state.tide / TIDE_LIMIT_M;
@@ -164,14 +168,14 @@ function drawGauge(ctx, state) {
   rr(ctx, g.x + 3, g.y + g.h - fillH, g.w - 6, fillH, 6); ctx.fill();
   ctx.strokeStyle = PALETTE.red; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(g.x - 4, g.y + 2); ctx.lineTo(g.x + g.w + 4, g.y + 2); ctx.stroke();
-  text(ctx, '2.40', g.x + g.w + 24, g.y + 4, 16, PALETTE.red, 'center');
+  text(ctx, '2.40', g.x + g.w + 24, g.y + 4, 17, PALETTE.red, 'center');
   ctx.strokeStyle = 'rgba(243,233,210,0.4)'; ctx.lineWidth = 1;
   for (let i = 1; i < 8; i++) {
     const ty = g.y + (g.h / 8) * i;
     ctx.beginPath(); ctx.moveTo(g.x, ty); ctx.lineTo(g.x + 10, ty); ctx.stroke();
   }
-  text(ctx, `${state.tide.toFixed(2)}m`, g.x + g.w / 2 + 18, g.y + g.h + 20, 25, PALETTE.cyan, 'center');
-  text(ctx, '/ 2.40m', g.x + g.w / 2 + 18, g.y + g.h + 44, 17, PALETTE.muted, 'center', '600');
+  text(ctx, `${state.tide.toFixed(2)}m`, g.x + g.w / 2 + 18, g.y + g.h + 20, 28, PALETTE.cyan, 'center');
+  text(ctx, '/ 2.40m', g.x + g.w / 2 + 18, g.y + g.h + 46, 19, PALETTE.cream, 'center', '600');
 }
 
 /* ---------------- props ---------------- */
@@ -445,10 +449,10 @@ function drawValveRings(ctx, state, t) {
       const isCurrent = v === state.rings[ring];
       if (isCurrent) {
         ctx.fillStyle = locked ? PALETTE.green : '#fff3d6';
-        ctx.beginPath(); ctx.arc(nx, ny, ring === 0 ? 27 : 23, 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.arc(nx, ny, ring === 0 ? 31 : 25, 0, 7); ctx.fill();
         ctx.strokeStyle = PALETTE.brassDark; ctx.lineWidth = 3; ctx.stroke();
       }
-      text(ctx, ROMAN[v], nx, ny + 1, ring === 0 ? 27 : 22,
+      text(ctx, ROMAN[v], nx, ny + 1, ring === 0 ? 31 : 24,
         isCurrent ? '#2a1d08' : 'rgba(20,14,6,0.85)', 'center');
     }
     if (locked) text(ctx, '🔒', cx + r * 0.72, cy - r * 0.72, 30, PALETTE.cream, 'center');
@@ -471,7 +475,7 @@ function drawValveRings(ctx, state, t) {
 function drawRail(ctx, state) {
   const r = LAYOUT.rail;
   panel(ctx, r.x, r.y, r.w, r.h, 'rgba(16,24,34,0.96)', '#33465c');
-  text(ctx, `SATCHEL  ${state.inventory.length}/${SATCHEL_CAPACITY}`, r.x + 18, r.y + 24, 21, PALETTE.brassBright, 'left');
+  text(ctx, `SATCHEL  ${state.inventory.length}/${SATCHEL_CAPACITY}`, r.x + 18, r.y + 24, 24, PALETTE.brassBright, 'left');
   text(ctx, 'click item, then target', r.x + r.w - 18, r.y + 24, 14, PALETTE.muted, 'right', '600');
   for (let i = 0; i < SATCHEL_CAPACITY; i++) {
     const rect = inventorySlotRect(i);
@@ -490,14 +494,14 @@ function drawRail(ctx, state) {
       ctx.beginPath(); ctx.arc(rect.x + 34, rect.y + rect.h / 2, 24, 0, 7); ctx.fill();
       ctx.strokeStyle = item.color; ctx.lineWidth = 2; ctx.stroke();
       text(ctx, item.glyph, rect.x + 34, rect.y + rect.h / 2 + 1, 28, item.color, 'center');
-      text(ctx, item.name, rect.x + 70, rect.y + rect.h / 2 + 1, 20, PALETTE.cream, 'left');
+      text(ctx, item.name, rect.x + 70, rect.y + rect.h / 2 + 1, 22, PALETTE.cream, 'left');
       if (selected) text(ctx, '▶', rect.x + rect.w - 20, rect.y + rect.h / 2, 20, PALETTE.cyan, 'center');
     } else {
       text(ctx, 'empty slot', rect.x + rect.w / 2, rect.y + rect.h / 2 + 1, 16, 'rgba(157,178,196,0.6)', 'center', '600');
     }
   }
   const ledgerY = 396;
-  text(ctx, `CLUE LEDGER  ${cluesRevealed(state)}/3`, r.x + 18, ledgerY, 21, PALETTE.brassBright, 'left');
+  text(ctx, `CLUE LEDGER  ${cluesRevealed(state)}/3`, r.x + 18, ledgerY, 24, PALETTE.brassBright, 'left');
   ledgerRows(state).forEach((row, i) => {
     const y = ledgerY + 22 + i * 58;
     rr(ctx, r.x + 16, y, r.w - 32, 50, 10);
@@ -506,7 +510,8 @@ function drawRail(ctx, state) {
     ctx.strokeStyle = row.revealed ? PALETTE.brassDark : 'rgba(157,178,196,0.3)';
     ctx.lineWidth = 2; ctx.stroke();
     text(ctx, row.title.toUpperCase(), r.x + 30, y + 15, 14, PALETTE.muted, 'left');
-    text(ctx, row.revealed ? row.value : '— still locked —', r.x + 30, y + 36, 22,
+    text(ctx, row.revealed ? row.value : '— still locked —', r.x + 30, y + 36,
+      row.revealed && row.value.length > 14 ? 21 : 24,
       row.revealed ? PALETTE.cream : 'rgba(157,178,196,0.65)', 'left');
     text(ctx, row.revealed ? '✓' : '🔒', r.x + r.w - 38, y + 26, 20,
       row.revealed ? PALETTE.green : PALETTE.muted, 'center');
@@ -539,16 +544,18 @@ function drawMessage(ctx, state) {
   panel(ctx, m.x, m.y, m.w, m.h, 'rgba(14,21,30,0.96)', '#33465c');
   // Objective tracker: the next lock the DAG allows, named with its room.
   const objective = objectiveFor(state);
-  rr(ctx, m.x + 14, m.y + 10, 572, 34, 9);
+  rr(ctx, m.x + 14, m.y + 10, 726, 34, 9);
   ctx.fillStyle = 'rgba(70,200,230,0.14)'; ctx.fill();
   ctx.strokeStyle = 'rgba(70,200,230,0.55)'; ctx.lineWidth = 2; ctx.stroke();
   text(ctx, `▶ NEXT: ${objective.text} — ${objective.room}`, m.x + 28, m.y + 28, 19, PALETTE.cyan, 'left');
-  text(ctx, `${nodesDone(state)}/${PUZZLE_GRAPH.length}`, m.x + 572, m.y + 28, 17, PALETTE.brassBright, 'right');
-  wrap(ctx, state.message, m.x + 20, m.y + 62, 560, 18, PALETTE.cream, 23);
+  text(ctx, `${nodesDone(state)}/${PUZZLE_GRAPH.length}`, m.x + 726, m.y + 28, 17, PALETTE.brassBright, 'right');
+  wrap(ctx, state.message, m.x + 20, m.y + 58, 438, 16, PALETTE.cream, 19);
   const hints = Number.isFinite(state.hintsLeft) ? state.hintsLeft : '∞';
   bigButton(ctx, UI.hint, `💡 HINT (${hints})`, modeOf(state).hints === 0 ? '#5c6a78' : PALETTE.brassBright);
+  bigButton(ctx, UI.journal, '📖 JOURNAL (J)', '#e9dcbc');
   bigButton(ctx, UI.map, 'MAP (M)', '#9db2c4');
-  text(ctx, 'A/D rooms · 1-6 jump · H hint · M map · R restart', m.x + 20, m.y + m.h - 15, 14, PALETTE.muted, 'left', '600');
+  text(ctx, '6 ROOMS · 18 LOCKS · +0.18m PER MISTAKE', m.x + 20, m.y + m.h - 9, 15, PALETTE.brassBright, 'left');
+  text(ctx, 'A/D rooms · 1-6 jump · J journal · M map · R restart', m.x + m.w - 20, m.y + m.h - 9, 13, PALETTE.muted, 'right', '600');
   const r = LAYOUT.rail;
   panel(ctx, r.x, m.y, r.w, m.h, 'rgba(14,21,30,0.96)', '#33465c');
   text(ctx, state.selected ? `Holding: ${ITEMS[state.selected].name}` : 'Nothing selected', r.x + 18, m.y + 28, 18, PALETTE.cyan, 'left');
@@ -576,14 +583,7 @@ function drawMap(ctx, state) {
     ctx.stroke();
   }
   ctx.setLineDash([]);
-  const roomPuzzles = {
-    dock: ['crank_found', 'tide_table_read', 'revealing_solution_mixed'],
-    valve: ['power_restored', 'uv_numerals_revealed', 'valve_rings_balanced'],
-    workshop: ['dry_fuse_found', 'lantern_found', 'reagent_vial_found'],
-    telegraph: ['frequency_set', 'morse_code_received'],
-    archive: ['reagent_cabinet_open', 'pressure_order_read'],
-    tower: ['counterweight_delta_matched', 'spillway_escape'],
-  };
+  const roomPuzzles = ROOM_PUZZLES;
   for (const id of ROOM_ORDER) {
     const p = pos(id);
     const here = state.room === id;
@@ -627,11 +627,11 @@ function drawMap(ctx, state) {
     ['4 VALVES & SPILLWAY', 'master key + ring dial → drain → counterweight → lever'],
   ];
   chains.forEach(([name, flow], i) => {
-    const y = 606 + i * 30;
+    const y = 598 + i * 27;
     text(ctx, name, 120, y, 17, PALETTE.brassBright, 'left');
     text(ctx, flow, 380, y, 17, PALETTE.muted, 'left', '600');
   });
-  text(ctx, 'Click a room to travel · M or Esc to close', 640, 736 - 24, 18, PALETTE.muted, 'center', '600');
+  text(ctx, 'Click a room to travel · M or Esc to close', 640, 722, 18, PALETTE.muted, 'center', '600');
 }
 
 export function mapRoomAt(x, y) {
@@ -681,6 +681,53 @@ function drawTelegraphCloseup(ctx, state) {
   text(ctx, 'click anywhere to step back', 640, 616, 16, PALETTE.muted, 'center', '600');
 }
 
+/**
+ * Keeper's journal drawer (J): a paper notebook slid up over the lower
+ * room — earned clues on the left page, per-room progress sketch on the
+ * right. It covers under a quarter of the frame, so the room, receiver
+ * and satchel stay visible; unearned pages are honestly blank.
+ */
+function drawJournal(ctx, state) {
+  const x = 36; const y = 472; const w = 780; const h = 168;
+  ctx.fillStyle = 'rgba(6,10,16,0.35)';
+  ctx.fillRect(0, 0, LAYOUT.width, LAYOUT.height);
+  panel(ctx, x, y, w, h, '#e9dcbc', PALETTE.brassDark);
+  ctx.strokeStyle = 'rgba(139,109,62,0.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(x + 408, y + 14); ctx.lineTo(x + 408, y + h - 14); ctx.stroke();
+  text(ctx, '📖 KEEPER\'S JOURNAL', x + 24, y + 26, 22, '#4a3a20', 'left');
+  text(ctx, 'J / Esc closes', x + 392, y + 26, 13, '#8a7648', 'right', '600');
+  const entries = journalEntries(state);
+  if (entries.length === 0) {
+    text(ctx, '— blank pages. Earn a clue and it is written here. —', x + 24, y + 74, 18, '#8a7648', 'left', '600');
+  }
+  entries.slice(0, 5).forEach((entry, i) => {
+    const ey = y + 56 + i * 26;
+    text(ctx, '✓', x + 24, ey, 18, '#2e7d4f', 'left');
+    text(ctx, `${entry.title}:`, x + 48, ey, 16, '#6b5322', 'left');
+    text(ctx, entry.value, x + 202, ey, 18, '#33270f', 'left');
+  });
+  const blank = journalBlankPages(state);
+  if (blank > 0) {
+    text(ctx, `— ${blank} master-clue page${blank === 1 ? '' : 's'} still blank —`,
+      x + 48, y + 56 + Math.min(entries.length, 5) * 26, 16, '#8a7648', 'left', '600');
+  }
+  text(ctx, 'ROOM SKETCH', x + 432, y + 26, 20, '#4a3a20', 'left');
+  text(ctx, `${nodesDone(state)}/${PUZZLE_GRAPH.length} locks`, x + w - 24, y + 26, 16, '#8a7648', 'right', '600');
+  roomProgress(state).forEach((room, i) => {
+    const col = i % 2; const row = Math.floor(i / 2);
+    const rx = x + 432 + col * 176; const ry = y + 62 + row * 38;
+    text(ctx, room.clear ? `✓ ${room.name}` : room.name, rx, ry, 15,
+      room.clear ? '#2e7d4f' : '#4a3a20', 'left', room.clear ? '700' : '600');
+    rr(ctx, rx, ry + 13, 128, 8, 4);
+    ctx.fillStyle = 'rgba(74,58,32,0.22)'; ctx.fill();
+    if (room.done > 0) {
+      rr(ctx, rx, ry + 13, 128 * (room.done / room.total), 8, 4);
+      ctx.fillStyle = room.clear ? '#2e7d4f' : '#b3812f'; ctx.fill();
+    }
+    text(ctx, `${room.done}/${room.total}`, rx + 136, ry + 16, 14, '#6b5322', 'left', '600');
+  });
+}
+
 function drawOutcome(ctx, state) {
   dim(ctx, state.flags.escaped ? 0.45 : 0.7);
   const o = outcomeSummary(state, nodesDone(state), PUZZLE_GRAPH.length);
@@ -702,13 +749,12 @@ function drawOutcome(ctx, state) {
 }
 
 /**
- * Start screen / cover hero. One glance must carry the whole game, even
- * shrunk to a 480 px thumbnail: the pumphouse silhouette with its brass
- * valve ring, the lit lantern tower behind the red 2.40 m line, cyan
- * floodwater already at the walls, and the glowing escape hatch as the
- * single bright focal point. Title and stakes strip sit above the scene;
- * the three mode cards sit in the water below it. This is the real first
- * screen of the game — click a card, click anywhere, or press Enter.
+ * Start screen for choosing a mode: the pumphouse silhouette with its
+ * brass valve ring, the lit lantern tower behind the red 2.40 m line,
+ * cyan floodwater already at the walls, and the glowing escape hatch.
+ * Title and stakes strip sit above the scene; the three mode cards sit
+ * in the water below it. Click a card, click anywhere, or press Enter.
+ * (The cover screenshot is mid-solve gameplay, not this menu.)
  */
 function drawTitle(ctx, state, t) {
   const grad = ctx.createLinearGradient(0, 0, 0, 800);
@@ -782,7 +828,7 @@ function drawTitle(ctx, state, t) {
   ctx.strokeStyle = PALETTE.brassDark; ctx.lineWidth = 5; ctx.stroke();
   // the three brass valve rings, mounted on the facade
   ctx.save();
-  ctx.translate(448, 438); ctx.scale(0.52, 0.52); ctx.translate(-LAYOUT.rings.cx, -LAYOUT.rings.cy);
+  ctx.translate(448, 438); ctx.scale(0.46, 0.46); ctx.translate(-LAYOUT.rings.cx, -LAYOUT.rings.cy);
   drawValveRings(ctx, { ...state, room: 'valve', rings: [0, 3, 6], ringLocked: [true, false, false], flags: { ...state.flags, masterInserted: true } }, t);
   ctx.restore();
 
@@ -855,14 +901,15 @@ function drawTitle(ctx, state, t) {
   rr(ctx, 130, 94, 1020, 48, 24);
   ctx.fillStyle = 'rgba(8,14,22,0.88)'; ctx.fill();
   ctx.strokeStyle = PALETTE.cyan; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, '6 ROOMS · 18 LOCKS · +0.18m PER MISTAKE · ESCAPE BEFORE 2.40m', 640, 119, 30, '#d9f6ff', 'center');
+  text(ctx, 'EVERY MISTAKE RAISES THE TIDE · ESCAPE BEFORE 2.40m', 640, 119, 30, '#d9f6ff', 'center');
+  text(ctx, '6 rooms · 18 locks · +0.18m per mistake', 640, 164, 20, PALETTE.brassBright, 'center', '600');
   for (const card of MODE_CARDS) {
     const m = MODES[card.id];
     panel(ctx, card.x, card.y, card.w, card.h, 'rgba(16,26,38,0.96)', card.id === 'storm' ? PALETTE.red : PALETTE.brass);
     text(ctx, `${card.id === 'keeper' ? '🕯' : card.id === 'storm' ? '⛈' : '📚'}  ${m.name}`, card.x + card.w / 2, card.y + 34, 30, PALETTE.brassBright, 'center');
     wrap(ctx, m.tagline, card.x + 28, card.y + 72, card.w - 56, 17, PALETTE.cream, 22);
   }
-  text(ctx, 'Click a mode to begin — or press Enter for Keeper · mouse + keyboard · H hint · M map', 640, 772, 18, PALETTE.muted, 'center', '600');
+  text(ctx, 'Click a mode to begin — or press Enter for Keeper · mouse + keyboard · H hint · J journal · M map', 640, 772, 18, PALETTE.muted, 'center', '600');
 }
 
 /* ---------------- master draw ---------------- */
@@ -880,13 +927,20 @@ export function drawGame(ctx, state, hover = null, t = 0) {
   drawRail(ctx, state);
   drawMessage(ctx, state);
   if (isBlackout(state)) {
-    const grad = ctx.createRadialGradient(464, 368, 90, 464, 368, 620);
-    grad.addColorStop(0, 'rgba(2,4,8,0.25)');
-    grad.addColorStop(1, 'rgba(2,4,8,0.93)');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, 1280, 800);
-    text(ctx, '⛈ BLACKOUT', 464, 120, 26, PALETTE.cyan, 'center');
+    // Darkness falls on the room only; gauge, rail and HUD stay readable.
+    const grad = ctx.createRadialGradient(464, 368, 90, 464, 368, 700);
+    grad.addColorStop(0, 'rgba(2,4,8,0.12)');
+    grad.addColorStop(1, 'rgba(2,4,8,0.84)');
+    ctx.save();
+    rr(ctx, LAYOUT.scene.x, LAYOUT.scene.y, LAYOUT.scene.w, LAYOUT.scene.h, 14);
+    ctx.clip();
+    ctx.fillStyle = grad;
+    ctx.fillRect(LAYOUT.scene.x, LAYOUT.scene.y, LAYOUT.scene.w, LAYOUT.scene.h);
+    ctx.restore();
+    text(ctx, '⛈ BLACKOUT', 464, 148, 26, PALETTE.cyan, 'center');
   }
   if (state.overlay === 'map') drawMap(ctx, state);
+  else if (state.overlay === 'journal') drawJournal(ctx, state);
   else if (state.overlay === 'keypad') drawKeypad(ctx, state);
   else if (state.overlay === 'telegraph') drawTelegraphCloseup(ctx, state);
   else if (state.overlay === 'outcome' || state.flags.escaped || state.flags.lost) drawOutcome(ctx, state);

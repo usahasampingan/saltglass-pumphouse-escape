@@ -6,9 +6,10 @@
 import assert from 'node:assert/strict';
 import { PUZZLE_GRAPH, graphIsSound, deriveCodes, perform, solvePlaythrough, nodesDone, objectiveFor, nextSolvableNode } from '../game/src/puzzles/PuzzleChainEngine.js';
 import { createInitialState, serializeState, deserializeState, shotState } from '../game/src/state/EscapeStateStore.js';
-import { MODES, applyTidePenalty, MISTAKE_PENALTY_M } from '../game/src/modes/TideStakesAndHints.js';
+import { MODES, applyTidePenalty, MISTAKE_PENALTY_M, isBlackout } from '../game/src/modes/TideStakesAndHints.js';
 import { combineItems, addItem, SATCHEL_CAPACITY } from '../game/src/inventory/InventoryCombiner.js';
 import { cluesRevealed, deducedRingTargets } from '../game/src/clues/ClueDependencyLedger.js';
+import { journalEntries, journalBlankPages, roomProgress } from '../game/src/clues/KeeperJournal.js';
 
 let checks = 0;
 const check = (fn, label) => { fn(); checks++; console.log(`  ok ${label}`); };
@@ -93,18 +94,59 @@ check(() => {
 
 check(() => {
   const cover = shotState('cover', 7);
-  assert.equal(cover.screen, 'title', 'cover is the genuine start screen');
-  assert.equal(cover.tide, 0.85, 'cover tide is the real starting tide');
-  assert.equal(nodesDone(cover), 0, 'cover is a fresh run, nothing pre-solved');
+  assert.equal(cover.screen, 'play', 'cover is gameplay, not the start menu');
+  assert.equal(cover.room, 'valve', 'cover is the Brass Valve Room mid-solve');
+  assert.equal(cover.tide, 1.45, 'cover tide 1.45m of 2.40m');
+  assert.equal(cover.inventory.length, 3, 'cover satchel 3/4');
+  assert.equal(cluesRevealed(cover), 2, 'cover clue ledger 2/3');
+  assert.equal(cover.ringLocked.filter(Boolean).length, 1, 'one ring locked true on the cover');
+  assert.equal(cover.overlay, null, 'cover has no overlay or mode cards');
   const map = shotState('map', 7);
   assert.equal(map.tide, 1.45);
   assert.equal(map.inventory.length, 3, 'map shot satchel 3/4');
   assert.equal(cluesRevealed(map), 2, 'map shot clue ledger 2/3');
-  assert.equal(map.ringLocked.filter(Boolean).length, 1, 'one ring locked true in the map shot');
   assert.equal(deducedRingTargets(map), null, 'UV alone cannot deduce ring targets');
+  const telegraph = shotState('telegraph', 7);
+  assert.equal(telegraph.room, 'telegraph');
+  assert.equal(telegraph.overlay, 'journal', 'telegraph shot shows the journal drawer');
   const storm = shotState('storm', 7);
-  assert.ok(storm.flags.escaped && nodesDone(storm) === 18);
-}, 'screenshot states are genuine game positions (cover = start screen)');
+  assert.equal(storm.room, 'tower');
+  assert.equal(storm.overlay, null, 'storm shot is playing, not the ESCAPED modal');
+  assert.equal(storm.flags.escaped, false);
+  assert.equal(nodesDone(storm), 17, 'one lock left: the spillway lever');
+  assert.ok(storm.tide >= 2.2 && storm.tide < 2.4, 'storm tide near the 2.40m short');
+  assert.ok(isBlackout(storm), 'storm shot is inside a blackout');
+}, 'screenshot states are genuine game positions (cover = valve room mid-solve)');
+
+check(() => {
+  // Fresh run: journal is blank, no clue values leak from the seed.
+  const fresh = createInitialState({ seed: 7 });
+  fresh.screen = 'play';
+  assert.deepEqual(journalEntries(fresh), [], 'fresh journal has no entries');
+  assert.equal(journalBlankPages(fresh), 3, 'all three master-clue pages blank');
+  // Mid-game: only earned clues are written; pressure order stays out.
+  const mid = shotState('cover', 7);
+  const titles = journalEntries(mid).map((e) => e.title);
+  assert.deepEqual(titles, ['Receiver frequency', 'Morse digits', 'Etched numerals']);
+  assert.equal(journalBlankPages(mid), 1, 'pressure page still blank mid-game');
+  const codes = deriveCodes(7);
+  const journalText = journalEntries(mid).map((e) => `${e.title} ${e.value}`).join(' ');
+  assert.ok(!journalText.includes('outer'), 'journal never names the unearned pressure order');
+  assert.ok(!journalText.includes(`${codes.deltaKg} kg`), 'journal never names the unearned delta');
+  // Late game: pressure + deduced targets appear only once earned.
+  const storm = shotState('storm', 7);
+  assert.equal(journalBlankPages(storm), 0);
+  assert.equal(journalEntries(storm).length, 5, 'frequency, morse, numerals, pressure, targets');
+  // Room sketch reads the same done-flags: totals cover the 18 nodes.
+  const progress = roomProgress(mid);
+  assert.equal(progress.length, 6, 'six rooms in the journal sketch');
+  assert.equal(progress.reduce((sum, r) => sum + r.total, 0), 18,
+    'room sketch totals all 18 puzzle nodes');
+  assert.equal(progress.reduce((sum, r) => sum + r.done, 0), nodesDone(mid),
+    'room sketch done-count equals the DAG done-count');
+  assert.ok(progress.find((r) => r.id === 'telegraph').clear, 'telegraph clear mid-game');
+  assert.equal(progress.find((r) => r.id === 'tower').done, 0, 'tower untouched mid-game');
+}, 'keeper journal only writes earned clues, room sketch matches state');
 
 check(() => {
   const fresh = createInitialState({ seed: 7 });

@@ -30,7 +30,7 @@ export function createInitialState({ seed = 1, mode = 'keeper' } = {}) {
     weights: 0,
     panelParts: 0,
     flags: { power: false, cabinetOpen: false, masterInserted: false, hatchOpen: false, escaped: false, lost: false },
-    overlay: null, // null | 'map' | 'keypad' | 'telegraph' | 'outcome'
+    overlay: null, // null | 'map' | 'keypad' | 'telegraph' | 'journal' | 'outcome'
     message: 'The tide is coming in. Balance the three brass valves and open the spillway before the lantern shorts at 2.40 m.',
   };
 }
@@ -47,10 +47,11 @@ export function deserializeState(json) {
 
 /**
  * Deterministic states for screenshots (?shot=cover|telegraph|map|storm).
- * Cover is the genuine start screen every player lands on — pumphouse
- * silhouette, glowing escape hatch, lantern tower, stakes strip, mode
- * cards. The other shots are real mid-solve positions built from the same
- * fields the player mutates, so no screenshot is a pasted poster.
+ * Cover is mid-solve gameplay in the Brass Valve Room — one ring locked
+ * true, tide at 1.45 m, satchel 3/4, clue ledger 2/3 — because the first
+ * frame must show a room, a lock and an inventory, not a menu. Every
+ * shot is a real position built from the same fields the player mutates,
+ * so no screenshot is a pasted poster.
  */
 function midGameState(seed) {
   const codes = deriveCodes(seed);
@@ -63,15 +64,15 @@ function midGameState(seed) {
   s.done.master_key_inserted = 1;
   s.rings = [codes.ringTargets[0], (codes.ringTargets[1] + 3) % 8, (codes.ringTargets[2] + 5) % 8];
   s.ringLocked = [true, false, false];
-  s.message = 'Outer ring locked true. The UV numerals glow — but the pressure order is still locked in archive ink.';
+  s.message = 'Outer ring locked true. UV numerals glow — the pressure order is still in archive ink.';
   return s;
 }
 
 export function shotState(name, seed = 7) {
   const codes = deriveCodes(seed);
   if (name === 'cover') {
-    // Exactly the first screen of a normal load: title hero, tide at start.
-    return createInitialState({ seed, mode: 'keeper' });
+    // Mid-solve in the Brass Valve Room: outer ring locked, water rising.
+    return midGameState(seed);
   }
   if (name === 'telegraph') {
     const s = createInitialState({ seed, mode: 'keeper' });
@@ -81,8 +82,10 @@ export function shotState(name, seed = 7) {
     s.clues = { frequency: codes.frequency, morse: codes.morseDigits.join(''), uv: codes.etched.map((v) => ['I','II','III','IV','V','VI','VII','VIII'][v]).join(' · ') };
     s.flags.power = true; s.flags.cabinetOpen = true;
     s.freqIndex = codes.freqIndex;
-    s.overlay = 'telegraph';
-    s.message = 'The receiver repeats its three digits. Under UV light, the keeper\'s hidden numerals answer.';
+    // Journal drawer open under the receiver: earned clues + room sketch,
+    // room and satchel still fully visible above and beside it.
+    s.overlay = 'journal';
+    s.message = 'The receiver repeats its three digits. The keeper writes them in the journal.';
     return s;
   }
   if (name === 'map') {
@@ -92,15 +95,18 @@ export function shotState(name, seed = 7) {
     return s;
   }
   if (name === 'storm') {
+    // Storm Surge, still playing: counterweight matched, lever not yet
+    // pulled, blackout falling (elapsed % 17 > 14), tide at 2.28 m —
+    // one more mistake from the lantern shorting. No outcome modal.
     const s = createInitialState({ seed, mode: 'storm' });
-    s.screen = 'play'; s.room = 'tower'; s.tide = 1.98; s.elapsed = 541; s.mistakes = 4; s.hintsLeft = 0; s.hintsUsed = 0;
+    s.screen = 'play'; s.room = 'tower'; s.tide = 2.28; s.elapsed = 543; s.mistakes = 5; s.hintsLeft = 0; s.hintsUsed = 0;
     s.inventory = ['uvLantern'];
-    s.done = Object.fromEntries(['crank_found','dry_fuse_found','power_restored','lantern_found','tide_table_read','frequency_set','morse_code_received','reagent_cabinet_open','uv_lantern_built','uv_numerals_revealed','reagent_vial_found','revealing_solution_mixed','pressure_order_read','master_key_inserted','valve_rings_balanced','tide_drained_hatch_open','counterweight_delta_matched','spillway_escape'].map((id) => [id, 1]));
+    s.done = Object.fromEntries(['crank_found','dry_fuse_found','power_restored','lantern_found','tide_table_read','frequency_set','morse_code_received','reagent_cabinet_open','uv_lantern_built','uv_numerals_revealed','reagent_vial_found','revealing_solution_mixed','pressure_order_read','master_key_inserted','valve_rings_balanced','tide_drained_hatch_open','counterweight_delta_matched'].map((id) => [id, 1]));
     s.clues = { frequency: codes.frequency, morse: codes.morseDigits.join(''), uv: codes.etched.map((v) => ['I','II','III','IV','V','VI','VII','VIII'][v]).join(' · '), pressure: codes.pressureOrder.map((i) => ['outer','middle','inner'][i]).join(' → '), deltaKg: codes.deltaKg };
-    s.flags = { power: true, cabinetOpen: true, masterInserted: true, hatchOpen: true, escaped: true, lost: false };
+    s.flags = { power: true, cabinetOpen: true, masterInserted: true, hatchOpen: true, escaped: false, lost: false };
     s.rings = [...codes.ringTargets]; s.ringLocked = [true, true, true]; s.weights = codes.deltaKg;
-    s.overlay = 'outcome';
-    s.message = 'Storm Surge, no hints, four mistakes — and the lantern stayed dry.';
+    s.overlay = null;
+    s.message = 'Blackout. Counterweight matched, lever waiting — one mistake from the lantern.';
     return s;
   }
   return createInitialState({ seed });

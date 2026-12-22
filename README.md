@@ -1,4 +1,4 @@
-# Saltglass Pumphouse: 6 Rooms, 18 Locks, One Rising Tide
+# Saltglass Pumphouse — Every Mistake Raises the Tide
 
 ![make.fun](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)
 ![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/usahasampingan/saltglass-pumphouse-escape/rank.svg)
@@ -11,9 +11,11 @@ guessed keypad code, a wrong ring, a lever pulled too soon — hauls the tide up
 one visible step (**+0.18 m per mistake**). Six flooded rooms and eighteen locks
 stand between you and the glowing escape hatch: balance the three brass valve
 rings, drain the pumphouse, match the tower counterweight and pull the spillway
-lever before the light dies. The start screen says it in one strip —
-*6 ROOMS · 18 LOCKS · +0.18m PER MISTAKE · ESCAPE BEFORE 2.40m* — over the
-pumphouse silhouette, its lit lantern tower and the rising cyan flood.
+lever before the light dies. The cover frame is that moment mid-solve: the
+three brass rings fill the Brass Valve Room with one ring locked true, cyan
+floodwater climbs the floor, the tide gauge reads **1.45m / 2.40m**, and the
+satchel (3/4) and clue ledger (2/3) sit in the rail — every mistake hauls the
+water one visible step closer to the lantern.
 
 ## The depth is real, and it is wired together
 
@@ -42,6 +44,10 @@ pumphouse silhouette, its lit lantern tower and the rising cyan flood.
 - **Objective tracker**: the HUD always names the next lock the DAG allows
   (*▶ NEXT: … — room*, with solved count), derived from puzzle state each frame;
   the map shows a per-room progress bar and marks cleared rooms.
+- **Keeper's journal** (`J`): a paper drawer over the room that writes down
+  only the clues you have actually earned — receiver frequency, morse digits,
+  etched numerals, pressure order, deduced ring targets — beside a per-room
+  progress sketch. Unearned pages stay blank; the journal never leaks a code.
 - **Synthesised foley**: brass clicks, telegraph pulses, the surge of a mistake —
   all WebAudio, no audio files. Canvas 2D art, fully offline, no dependencies.
 
@@ -51,10 +57,11 @@ Mouse + keyboard. On the start screen, click a mode card (or click anywhere /
 press `Enter` for Keeper). In game, click hotspots to inspect and take; click a
 satchel item then a hotspot to use it, or a second item to combine. Click a
 valve ring to turn it, dial the telegraph receiver, type the cabinet keypad code.
-Follow the *▶ NEXT:* line if you lose the thread.
+Follow the *▶ NEXT:* line if you lose the thread, and press `J` (or the
+JOURNAL button) to re-read every clue you have earned so far.
 
 Keys: `A`/`D` or arrows change room · `1`–`6` jump to a room · `M` map ·
-`H` hint · `R` restart · `Esc` close overlay.
+`J` journal · `H` hint · `R` restart · `Esc` close overlay.
 
 ## Run it
 
@@ -64,7 +71,10 @@ node serve.ts          # serves game/ on http://localhost:8080
 
 Or open `game/index.html` through any static server. Add `?seed=7` for a fixed
 set of codes, `?mode=storm` to start in Storm Surge, `?shot=cover` for the
-start-screen cover hero (the same first screen a player lands on).
+cover frame (Brass Valve Room mid-solve, one ring locked, tide 1.45m),
+`?shot=telegraph` for the Telegraph Loft with the journal drawer open,
+`?shot=map` for the six-room map, `?shot=storm` for Storm Surge in the
+Lantern Tower during a blackout at 2.28m.
 
 ## Verify it
 
@@ -75,15 +85,17 @@ node scripts/verify_puzzle_graph.mjs
 Headless proof: the 18-node DAG is acyclic, codes vary by seed, a solver escapes
 through the exact same `perform()` rulebook the UI uses in all 3 modes across
 multiple seeds, mistakes cost exactly +0.18 m, the locks refuse out-of-order
-play, and the objective tracker only ever names a lock whose prerequisites are
-done. 28 checks, all passing.
+play, the objective tracker only ever names a lock whose prerequisites are
+done, the keeper's journal only ever writes earned clues, and the screenshot
+states are genuine mid-game positions. 29 checks, all passing.
 
 ## Layout
 
-- `game/src/atmosphere/RoomSceneRenderer.js` — slate/brass/cyan renderer, cover-hero start screen, rings, gauge, rail, NEXT tracker, overlays
+- `game/src/atmosphere/RoomSceneRenderer.js` — slate/brass/cyan renderer, mid-solve cover frame, rings, gauge, rail, NEXT tracker, journal drawer, overlays
 - `game/src/interaction/HotspotController.js` — six rooms, RoomGraph, hotspots
 - `game/src/puzzles/PuzzleChainEngine.js` — the 18-node DAG, seed-derived codes, solver
 - `game/src/clues/ClueDependencyLedger.js` — three master clues and their deduction
+- `game/src/clues/KeeperJournal.js` — earned-clue journal (J) and per-room progress sketch
 - `game/src/inventory/InventoryCombiner.js` — satchel, item catalogue, combine recipes
 - `game/src/modes/TideStakesAndHints.js` — modes, tide penalty, hints, outcome
 - `game/src/feedback/FoleyAudioSynth.js` — WebAudio foley

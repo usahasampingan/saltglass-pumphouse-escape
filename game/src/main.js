@@ -2,9 +2,10 @@
 // clicks become actions for PuzzleChainEngine.perform(), the tide ticks in
 // TideStakesAndHints, and RoomSceneRenderer draws whatever state results.
 // ?shot=cover|telegraph|map|storm renders deterministic states for
-// screenshots (cover = the start screen itself); ?seed=N fixes the
+// screenshots (cover = Brass Valve Room mid-solve); ?seed=N fixes the
 // derived codes; ?mode= picks a mode. The start screen is dismissed by
 // clicking a mode card, clicking anywhere else, or pressing Enter.
+// J (or the JOURNAL button) opens the keeper's journal drawer.
 
 import { createInitialState, shotState } from './state/EscapeStateStore.js';
 import { perform } from './puzzles/PuzzleChainEngine.js';
@@ -155,6 +156,7 @@ function onClick(x, y) {
     return;
   }
   if (state.overlay === 'telegraph') { state.overlay = null; return; }
+  if (state.overlay === 'journal') { state.overlay = null; return; }
   if (state.overlay === 'keypad') {
     for (const b of keypadButtons()) {
       if (!inRect(x, y, b)) continue;
@@ -171,6 +173,7 @@ function onClick(x, y) {
   if (inRect(x, y, UI.next)) { cycleRoom(1); return; }
   if (inRect(x, y, UI.hint)) { act({ type: 'hint' }); return; }
   if (inRect(x, y, UI.map)) { state.overlay = 'map'; playSound('paper'); return; }
+  if (inRect(x, y, UI.journal)) { state.overlay = 'journal'; playSound('paper'); return; }
   // satchel: select, or combine with the already-selected item
   for (let i = 0; i < state.inventory.length; i++) {
     if (!inRect(x, y, inventorySlotRect(i))) continue;
@@ -226,6 +229,7 @@ window.addEventListener('keydown', (event) => {
   }
   if (key === 'escape') { state.overlay = null; state.selected = null; return; }
   if (key === 'm') { state.overlay = state.overlay === 'map' ? null : 'map'; return; }
+  if (key === 'j') { state.overlay = state.overlay === 'journal' ? null : 'journal'; playSound('paper'); return; }
   if (key === 'h') { act({ type: 'hint' }); return; }
   if (key === 'r') { restart(); return; }
   if (key === 'a' || key === 'arrowleft') { cycleRoom(-1); return; }
