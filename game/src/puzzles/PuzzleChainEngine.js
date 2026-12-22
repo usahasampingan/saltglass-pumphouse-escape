@@ -69,6 +69,42 @@ export function nextSolvableNode(state) {
   return PUZZLE_GRAPH.find((n) => !state.done[n.id] && n.needs.every((d) => state.done[d])) || null;
 }
 
+/**
+ * Objective tracker: the next lock the DAG actually allows, phrased as a
+ * job with the room it lives in. Derived from state.done on every frame,
+ * so the HUD "NEXT:" line can never point at a puzzle whose prerequisites
+ * are still locked — it walks the same graph the hint ladder uses.
+ */
+const OBJECTIVES = {
+  crank_found: ['Take the iron crank from the supply crate', 'Boat Dock'],
+  dry_fuse_found: ['Take the dry fuse from the drawer', 'Pump Workshop'],
+  power_restored: ['Seat crank + fuse in the power panel', 'Brass Valve Room'],
+  lantern_found: ['Take the lantern body off the shelf', 'Pump Workshop'],
+  tide_table_read: ['Read the torn tide table', 'Boat Dock'],
+  frequency_set: ['Dial the receiver to the tide-table frequency', 'Telegraph Loft'],
+  morse_code_received: ['Listen to the telegraph receiver', 'Telegraph Loft'],
+  reagent_cabinet_open: ['Enter the morse digits on the cabinet keypad', 'Salt Archive'],
+  uv_lantern_built: ['Combine lantern body + salt lens', 'your satchel'],
+  uv_numerals_revealed: ['Shine the UV lantern on the valve rings', 'Brass Valve Room'],
+  reagent_vial_found: ['Take the reagent vial off the shelf', 'Pump Workshop'],
+  revealing_solution_mixed: ['Mix the reagent vial in dock water', 'Boat Dock'],
+  pressure_order_read: ['Brush the solution over the archive ledger', 'Salt Archive'],
+  master_key_inserted: ['Use the master valve key on the rings', 'Brass Valve Room'],
+  valve_rings_balanced: ['Turn the rings to the ledger numerals, then LOCK RINGS', 'Brass Valve Room'],
+  tide_drained_hatch_open: ['Turn the drain wheel', 'Brass Valve Room'],
+  counterweight_delta_matched: ['Match the counterweight delta', 'Lantern Tower'],
+  spillway_escape: ['Pull the spillway lever and escape', 'Lantern Tower'],
+};
+
+export function objectiveFor(state) {
+  if (state.flags.escaped) return { node: null, text: 'Escaped — the lantern stayed dry', room: 'morning' };
+  if (state.flags.lost) return { node: null, text: 'The lantern shorted at 2.40 m', room: 'dark water' };
+  const node = nextSolvableNode(state);
+  if (!node) return { node: null, text: 'Every lock is open', room: 'Lantern Tower' };
+  const [text, room] = OBJECTIVES[node.id];
+  return { node: node.id, text, room };
+}
+
 /** Topological check: the DAG must be acyclic and every need must exist. */
 export function graphIsSound() {
   const seen = new Set();

@@ -4,7 +4,7 @@
 // +0.18 m, and the satchel/combine rules hold. Run: node scripts/verify_puzzle_graph.mjs
 
 import assert from 'node:assert/strict';
-import { PUZZLE_GRAPH, graphIsSound, deriveCodes, perform, solvePlaythrough, nodesDone } from '../game/src/puzzles/PuzzleChainEngine.js';
+import { PUZZLE_GRAPH, graphIsSound, deriveCodes, perform, solvePlaythrough, nodesDone, objectiveFor, nextSolvableNode } from '../game/src/puzzles/PuzzleChainEngine.js';
 import { createInitialState, serializeState, deserializeState, shotState } from '../game/src/state/EscapeStateStore.js';
 import { MODES, applyTidePenalty, MISTAKE_PENALTY_M } from '../game/src/modes/TideStakesAndHints.js';
 import { combineItems, addItem, SATCHEL_CAPACITY } from '../game/src/inventory/InventoryCombiner.js';
@@ -93,14 +93,48 @@ check(() => {
 
 check(() => {
   const cover = shotState('cover', 7);
-  assert.equal(cover.tide, 1.45);
-  assert.equal(cover.inventory.length, 3, 'cover satchel 3/4');
-  assert.equal(cluesRevealed(cover), 2, 'cover clue ledger 2/3');
-  assert.equal(cover.ringLocked.filter(Boolean).length, 1, 'one ring locked true on the cover');
-  assert.equal(deducedRingTargets(cover), null, 'UV alone cannot deduce ring targets');
+  assert.equal(cover.screen, 'title', 'cover is the genuine start screen');
+  assert.equal(cover.tide, 0.85, 'cover tide is the real starting tide');
+  assert.equal(nodesDone(cover), 0, 'cover is a fresh run, nothing pre-solved');
+  const map = shotState('map', 7);
+  assert.equal(map.tide, 1.45);
+  assert.equal(map.inventory.length, 3, 'map shot satchel 3/4');
+  assert.equal(cluesRevealed(map), 2, 'map shot clue ledger 2/3');
+  assert.equal(map.ringLocked.filter(Boolean).length, 1, 'one ring locked true in the map shot');
+  assert.equal(deducedRingTargets(map), null, 'UV alone cannot deduce ring targets');
   const storm = shotState('storm', 7);
   assert.ok(storm.flags.escaped && nodesDone(storm) === 18);
-}, 'screenshot states are genuine mid-game positions');
+}, 'screenshot states are genuine game positions (cover = start screen)');
+
+check(() => {
+  const fresh = createInitialState({ seed: 7 });
+  const first = objectiveFor(fresh);
+  assert.equal(first.node, 'crank_found');
+  assert.equal(first.room, 'Boat Dock');
+  // The tracker must never name a node whose prerequisites are locked,
+  // at any point of a real playthrough.
+  const state = createInitialState({ seed: 42 });
+  state.screen = 'play';
+  for (let guard = 0; guard < 40 && !state.flags.escaped; guard++) {
+    const objective = objectiveFor(state);
+    assert.equal(objective.node, nextSolvableNode(state)?.id ?? null);
+    if (objective.node) {
+      const node = PUZZLE_GRAPH.find((n) => n.id === objective.node);
+      assert.ok(node.needs.every((d) => state.done[d]), `${objective.node} prerequisites all done`);
+      assert.ok(objective.text.length > 8 && objective.room.length > 2);
+    }
+    solvePlaythrough(state); // finish the run; loop then re-checks the end state
+  }
+  assert.equal(objectiveFor(state).node, null, 'escaped run has no next lock');
+  assert.match(objectiveFor(state).text, /Escaped/);
+}, 'objective tracker always names the next open lock');
+
+check(() => {
+  const map = shotState('map', 7);
+  assert.equal(objectiveFor(map).node, 'pressure_order_read',
+    'mid-game tracker points at the archive ink, the next open lock');
+  assert.equal(objectiveFor(map).room, 'Salt Archive');
+}, 'objective tracker reads mid-game state correctly');
 
 check(() => {
   const state = createInitialState({ seed: 99, mode: 'archivist' });

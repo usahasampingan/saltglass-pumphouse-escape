@@ -47,23 +47,31 @@ export function deserializeState(json) {
 
 /**
  * Deterministic states for screenshots (?shot=cover|telegraph|map|storm).
- * Each is a genuine mid-solve position: cover is the Valve Room at
- * 1.45 m with one ring locked true, 3/4 satchel and 2/3 master clues.
+ * Cover is the genuine start screen every player lands on — pumphouse
+ * silhouette, glowing escape hatch, lantern tower, stakes strip, mode
+ * cards. The other shots are real mid-solve positions built from the same
+ * fields the player mutates, so no screenshot is a pasted poster.
  */
+function midGameState(seed) {
+  const codes = deriveCodes(seed);
+  const s = createInitialState({ seed, mode: 'keeper' });
+  s.screen = 'play'; s.room = 'valve'; s.tide = 1.45; s.elapsed = 372; s.mistakes = 2; s.hintsLeft = 2;
+  s.inventory = ['uvLantern', 'masterKey', 'solution'];
+  s.done = { crank_found: 1, dry_fuse_found: 1, power_restored: 1, lantern_found: 1, tide_table_read: 1, frequency_set: 1, morse_code_received: 1, reagent_cabinet_open: 1, uv_lantern_built: 1, uv_numerals_revealed: 1, reagent_vial_found: 1, revealing_solution_mixed: 1 };
+  s.clues = { frequency: codes.frequency, morse: codes.morseDigits.join(''), uv: codes.etched.map((v) => ['I','II','III','IV','V','VI','VII','VIII'][v]).join(' · ') };
+  s.flags.power = true; s.flags.cabinetOpen = true; s.flags.masterInserted = true;
+  s.done.master_key_inserted = 1;
+  s.rings = [codes.ringTargets[0], (codes.ringTargets[1] + 3) % 8, (codes.ringTargets[2] + 5) % 8];
+  s.ringLocked = [true, false, false];
+  s.message = 'Outer ring locked true. The UV numerals glow — but the pressure order is still locked in archive ink.';
+  return s;
+}
+
 export function shotState(name, seed = 7) {
   const codes = deriveCodes(seed);
   if (name === 'cover') {
-    const s = createInitialState({ seed, mode: 'keeper' });
-    s.screen = 'play'; s.room = 'valve'; s.tide = 1.45; s.elapsed = 372; s.mistakes = 2; s.hintsLeft = 2;
-    s.inventory = ['uvLantern', 'masterKey', 'solution'];
-    s.done = { crank_found: 1, dry_fuse_found: 1, power_restored: 1, lantern_found: 1, tide_table_read: 1, frequency_set: 1, morse_code_received: 1, reagent_cabinet_open: 1, uv_lantern_built: 1, uv_numerals_revealed: 1, reagent_vial_found: 1, revealing_solution_mixed: 1 };
-    s.clues = { frequency: codes.frequency, morse: codes.morseDigits.join(''), uv: codes.etched.map((v) => ['I','II','III','IV','V','VI','VII','VIII'][v]).join(' · ') };
-    s.flags.power = true; s.flags.cabinetOpen = true; s.flags.masterInserted = true;
-    s.done.master_key_inserted = 1;
-    s.rings = [codes.ringTargets[0], (codes.ringTargets[1] + 3) % 8, (codes.ringTargets[2] + 5) % 8];
-    s.ringLocked = [true, false, false];
-    s.message = 'Outer ring locked true. The UV numerals glow — but the pressure order is still locked in archive ink.';
-    return s;
+    // Exactly the first screen of a normal load: title hero, tide at start.
+    return createInitialState({ seed, mode: 'keeper' });
   }
   if (name === 'telegraph') {
     const s = createInitialState({ seed, mode: 'keeper' });
@@ -78,7 +86,7 @@ export function shotState(name, seed = 7) {
     return s;
   }
   if (name === 'map') {
-    const s = shotState('cover', seed);
+    const s = midGameState(seed);
     s.overlay = 'map';
     s.message = 'Six rooms, four chains, one tide. Every clue unlocks another room\'s lock.';
     return s;

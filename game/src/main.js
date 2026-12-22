@@ -1,8 +1,10 @@
 // Saltglass Pumphouse — entry point. Wires the canvas to the rulebook:
 // clicks become actions for PuzzleChainEngine.perform(), the tide ticks in
 // TideStakesAndHints, and RoomSceneRenderer draws whatever state results.
-// ?shot=cover|telegraph|map|storm renders deterministic mid-game states
-// for screenshots; ?seed=N fixes the derived codes; ?mode= picks a mode.
+// ?shot=cover|telegraph|map|storm renders deterministic states for
+// screenshots (cover = the start screen itself); ?seed=N fixes the
+// derived codes; ?mode= picks a mode. The start screen is dismissed by
+// clicking a mode card, clicking anywhere else, or pressing Enter.
 
 import { createInitialState, shotState } from './state/EscapeStateStore.js';
 import { perform } from './puzzles/PuzzleChainEngine.js';
@@ -139,6 +141,7 @@ function inRect(x, y, r) { return x >= r.x && x <= r.x + r.w && y >= r.y && y <=
 function onClick(x, y) {
   if (state.screen === 'title') {
     for (const card of MODE_CARDS) if (inRect(x, y, card)) { startMode(card.id); return; }
+    startMode('keeper'); // click anywhere else: straight in, default mode
     return;
   }
   if (state.overlay === 'outcome' || state.flags.escaped || state.flags.lost) {
@@ -208,6 +211,7 @@ canvas.addEventListener('pointermove', (event) => {
 window.addEventListener('keydown', (event) => {
   const key = event.key.toLowerCase();
   if (state.screen === 'title') {
+    if (key === 'enter' || key === ' ') startMode('keeper');
     if (key === '1') startMode('keeper');
     if (key === '2') startMode('storm');
     if (key === '3') startMode('archivist');

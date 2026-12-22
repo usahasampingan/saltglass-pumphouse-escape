@@ -1,14 +1,16 @@
 // RoomSceneRenderer — all of Saltglass Pumphouse is drawn here, Canvas 2D,
 // no images: wet slate, warm brass and cyan tidewater in three tones.
-// The cover frame is composed deliberately: the three valve rings fill
-// ~35% of the frame, the vertical tide gauge reads 1.45 m / 2.40 m through
-// the water line, and the right rail (satchel 3/4, clue ledger 2/3) stays
-// clean at thumbnail size.
+// The start screen doubles as the cover hero and is composed to read at
+// thumbnail size: huge title, one stakes strip, the pumphouse silhouette
+// with its brass valve ring, a glowing escape hatch as the focal point,
+// the lit lantern tower behind its red 2.40 m line, cyan floodwater, and
+// the three mode cards. In game, the HUD carries a "NEXT:" objective line
+// derived from the puzzle DAG, so the next open lock is always named.
 
 import { LAYOUT, ROOMS, ROOM_ORDER, ROOM_GRAPH, hotspotsFor } from '../interaction/HotspotController.js';
 import { ITEMS, SATCHEL_CAPACITY } from '../inventory/InventoryCombiner.js';
 import { ledgerRows, cluesRevealed, ledgerFootnote } from '../clues/ClueDependencyLedger.js';
-import { deriveCodes, ROMAN, FREQUENCIES, nodesDone, PUZZLE_GRAPH } from '../puzzles/PuzzleChainEngine.js';
+import { deriveCodes, ROMAN, FREQUENCIES, nodesDone, PUZZLE_GRAPH, objectiveFor } from '../puzzles/PuzzleChainEngine.js';
 import { MODES, modeOf, isBlackout, outcomeSummary, TIDE_LIMIT_M } from '../modes/TideStakesAndHints.js';
 
 export const PALETTE = {
@@ -27,7 +29,7 @@ export const UI = {
 };
 
 export const MODE_CARDS = ['keeper', 'storm', 'archivist'].map((id, i) => ({
-  id, x: 150 + i * 340, y: 430, w: 300, h: 170,
+  id, x: 150 + i * 340, y: 626, w: 300, h: 120,
 }));
 
 export function inventorySlotRect(i) {
@@ -535,11 +537,18 @@ function drawTopBar(ctx, state) {
 function drawMessage(ctx, state) {
   const m = LAYOUT.message;
   panel(ctx, m.x, m.y, m.w, m.h, 'rgba(14,21,30,0.96)', '#33465c');
-  wrap(ctx, state.message, m.x + 20, m.y + 26, 560, 19, PALETTE.cream, 25);
+  // Objective tracker: the next lock the DAG allows, named with its room.
+  const objective = objectiveFor(state);
+  rr(ctx, m.x + 14, m.y + 10, 572, 34, 9);
+  ctx.fillStyle = 'rgba(70,200,230,0.14)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(70,200,230,0.55)'; ctx.lineWidth = 2; ctx.stroke();
+  text(ctx, `▶ NEXT: ${objective.text} — ${objective.room}`, m.x + 28, m.y + 28, 19, PALETTE.cyan, 'left');
+  text(ctx, `${nodesDone(state)}/${PUZZLE_GRAPH.length}`, m.x + 572, m.y + 28, 17, PALETTE.brassBright, 'right');
+  wrap(ctx, state.message, m.x + 20, m.y + 62, 560, 18, PALETTE.cream, 23);
   const hints = Number.isFinite(state.hintsLeft) ? state.hintsLeft : '∞';
   bigButton(ctx, UI.hint, `💡 HINT (${hints})`, modeOf(state).hints === 0 ? '#5c6a78' : PALETTE.brassBright);
   bigButton(ctx, UI.map, 'MAP (M)', '#9db2c4');
-  text(ctx, 'A/D rooms · 1-6 jump · H hint · R restart', m.x + 20, m.y + m.h - 22, 15, PALETTE.muted, 'left', '600');
+  text(ctx, 'A/D rooms · 1-6 jump · H hint · M map · R restart', m.x + 20, m.y + m.h - 15, 14, PALETTE.muted, 'left', '600');
   const r = LAYOUT.rail;
   panel(ctx, r.x, m.y, r.w, m.h, 'rgba(14,21,30,0.96)', '#33465c');
   text(ctx, state.selected ? `Holding: ${ITEMS[state.selected].name}` : 'Nothing selected', r.x + 18, m.y + 28, 18, PALETTE.cyan, 'left');
@@ -586,8 +595,16 @@ function drawMap(ctx, state) {
     ctx.lineWidth = here ? 4 : 2; ctx.stroke();
     text(ctx, `${locked ? '🔒 ' : ''}${ROOMS[id].name}`, p.x + 110, p.y + 28, 20, PALETTE.cream, 'center');
     const doneCount = roomPuzzles[id].filter((n) => state.done[n]).length;
-    text(ctx, here ? 'you are here' : `puzzles ${doneCount}/${roomPuzzles[id].length}`, p.x + 110, p.y + 58, 16,
-      here ? PALETTE.cyan : PALETTE.muted, 'center', '600');
+    const roomClear = doneCount === roomPuzzles[id].length;
+    text(ctx, here ? 'you are here' : roomClear ? `✓ room clear ${doneCount}/${roomPuzzles[id].length}` : `puzzles ${doneCount}/${roomPuzzles[id].length}`, p.x + 110, p.y + 54, 16,
+      here ? PALETTE.cyan : roomClear ? PALETTE.green : PALETTE.muted, 'center', '600');
+    // per-room progress bar: how much of this room's chain is already open
+    rr(ctx, p.x + 24, p.y + 68, 172, 9, 5);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+    if (doneCount > 0) {
+      rr(ctx, p.x + 24, p.y + 68, 172 * (doneCount / roomPuzzles[id].length), 9, 5);
+      ctx.fillStyle = roomClear ? PALETTE.green : PALETTE.brassBright; ctx.fill();
+    }
   }
   text(ctx, 'CLUE WIRES', 960, 196, 20, PALETTE.brassBright, 'center');
   const wires = [
@@ -684,36 +701,168 @@ function drawOutcome(ctx, state) {
   bigButton(ctx, { x: 490, y: 540, w: 300, h: 52 }, 'PLAY AGAIN (R)', PALETTE.brassBright);
 }
 
+/**
+ * Start screen / cover hero. One glance must carry the whole game, even
+ * shrunk to a 480 px thumbnail: the pumphouse silhouette with its brass
+ * valve ring, the lit lantern tower behind the red 2.40 m line, cyan
+ * floodwater already at the walls, and the glowing escape hatch as the
+ * single bright focal point. Title and stakes strip sit above the scene;
+ * the three mode cards sit in the water below it. This is the real first
+ * screen of the game — click a card, click anywhere, or press Enter.
+ */
 function drawTitle(ctx, state, t) {
   const grad = ctx.createLinearGradient(0, 0, 0, 800);
-  grad.addColorStop(0, '#101a26'); grad.addColorStop(1, '#0a1119');
+  grad.addColorStop(0, '#0d1622'); grad.addColorStop(0.62, '#12202f'); grad.addColorStop(1, '#0a1119');
   ctx.fillStyle = grad; ctx.fillRect(0, 0, 1280, 800);
-  // decorative rings behind the title
-  ctx.save(); ctx.globalAlpha = 0.38;
-  const fake = { ...state, room: 'valve', rings: [3, 1, 5], ringLocked: [true, false, false], clues: {}, flags: { ...state.flags, masterInserted: true } };
-  ctx.translate(240, -196);
-  drawValveRings(ctx, fake, t);
-  ctx.restore();
-  ctx.fillStyle = 'rgba(24,110,160,0.4)';
-  ctx.beginPath(); ctx.moveTo(0, 560);
-  for (let px = 0; px <= 1280; px += 16) ctx.lineTo(px, 560 + Math.sin(px / 55 + t * 2.2) * 4);
-  ctx.lineTo(1280, 800); ctx.lineTo(0, 800); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = 'rgba(160,235,255,0.8)'; ctx.lineWidth = 3;
+  // storm rain, kept faint so the silhouettes stay clean
+  ctx.strokeStyle = 'rgba(160,200,230,0.13)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 70; i++) {
+    const rx = (i * 173 + Math.floor(t * 130)) % 1320 - 20;
+    const ry = (i * 97 + Math.floor(t * 260)) % 620;
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 7, ry + 26); ctx.stroke();
+  }
+  const waterY = 598 - (state.tide / TIDE_LIMIT_M) * 150;
+
+  /* --- lantern tower (right): the thing the tide must not reach --- */
+  const beam = ctx.createLinearGradient(955, 238, 240, 238);
+  beam.addColorStop(0, 'rgba(242,193,78,0.30)'); beam.addColorStop(1, 'rgba(242,193,78,0)');
+  ctx.fillStyle = beam;
+  ctx.beginPath(); ctx.moveTo(945, 222); ctx.lineTo(230, 150); ctx.lineTo(230, 330); ctx.lineTo(945, 256); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#1e3045';
   ctx.beginPath();
-  for (let px = 0; px <= 1280; px += 16) { const wy = 560 + Math.sin(px / 55 + t * 2.2) * 4; if (px === 0) ctx.moveTo(px, wy); else ctx.lineTo(px, wy); }
+  ctx.moveTo(892, 612); ctx.lineTo(904, 300); ctx.lineTo(1006, 300); ctx.lineTo(1018, 612);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(201,151,63,0.65)'; ctx.lineWidth = 3; ctx.stroke();
+  ctx.fillStyle = '#1d2c3d'; ctx.fillRect(888, 286, 134, 16); // gallery deck
+  const lampGlow = ctx.createRadialGradient(955, 240, 8, 955, 240, 150);
+  lampGlow.addColorStop(0, 'rgba(255,224,150,0.95)');
+  lampGlow.addColorStop(0.35, 'rgba(242,193,78,0.55)');
+  lampGlow.addColorStop(1, 'rgba(242,193,78,0)');
+  ctx.fillStyle = lampGlow; ctx.fillRect(790, 80, 330, 320);
+  panel(ctx, 908, 196, 94, 90, 'rgba(255,214,120,0.92)', PALETTE.brassDark);
+  ctx.strokeStyle = '#5a431a'; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(955, 196); ctx.lineTo(955, 286); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(908, 241); ctx.lineTo(1002, 241); ctx.stroke();
+  ctx.fillStyle = PALETTE.brassBright;
+  ctx.beginPath(); ctx.arc(955, 241, 17 + Math.sin(t * 7) * 1.6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#101a26'; // conical cap
+  ctx.beginPath(); ctx.moveTo(896, 198); ctx.lineTo(955, 146); ctx.lineTo(1014, 198); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 3; ctx.stroke();
+  for (const wy of [368, 448]) { // shaft windows, warm and small
+    ctx.fillStyle = 'rgba(238,194,94,0.9)'; rr(ctx, 941, wy, 28, 40, 12); ctx.fill();
+  }
+  // the red line the water must never cross
+  ctx.strokeStyle = PALETTE.red; ctx.lineWidth = 4; ctx.setLineDash([12, 8]);
+  ctx.beginPath(); ctx.moveTo(856, 302); ctx.lineTo(1046, 302); ctx.stroke();
+  ctx.setLineDash([]);
+  text(ctx, '2.40m', 1092, 302, 26, PALETTE.red, 'center');
+
+  /* --- pumphouse (centre): walls, roof, chimney, valve ring, hatch --- */
+  ctx.fillStyle = '#243650';
+  ctx.fillRect(310, 300, 430, 312);
+  ctx.strokeStyle = 'rgba(160,190,220,0.55)'; ctx.lineWidth = 3;
+  ctx.strokeRect(310, 300, 430, 312);
+  ctx.strokeStyle = 'rgba(160,190,220,0.18)'; ctx.lineWidth = 2;
+  for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(310 + i * 108, 300); ctx.lineTo(310 + i * 108, 612); ctx.stroke(); }
+  for (let i = 1; i < 5; i++) { ctx.beginPath(); ctx.moveTo(310, 300 + i * 62); ctx.lineTo(740, 300 + i * 62); ctx.stroke(); }
+  ctx.fillStyle = '#0f1926'; // pitched roof
+  ctx.beginPath(); ctx.moveTo(282, 306); ctx.lineTo(525, 202); ctx.lineTo(768, 306); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = PALETTE.brassDark; ctx.lineWidth = 4; ctx.stroke();
+  ctx.fillStyle = '#22303f'; ctx.fillRect(656, 168, 42, 96); // chimney stack
+  ctx.fillStyle = PALETTE.brassDark; ctx.fillRect(648, 156, 58, 16);
+  ctx.fillStyle = 'rgba(220,232,242,0.13)'; // one low steam puff, clear of the stakes strip
+  ctx.beginPath();
+  ctx.arc(694 + Math.sin(t * 1.4) * 5, 146, 13, 0, 7);
+  ctx.fill();
+  const gableGlow = ctx.createRadialGradient(525, 264, 4, 525, 264, 62);
+  gableGlow.addColorStop(0, 'rgba(255,224,150,0.95)'); gableGlow.addColorStop(1, 'rgba(242,193,78,0)');
+  ctx.fillStyle = gableGlow; ctx.fillRect(455, 194, 140, 140);
+  ctx.fillStyle = '#ffe2a0';
+  ctx.beginPath(); ctx.arc(525, 264, 21, 0, 7); ctx.fill();
+  ctx.strokeStyle = PALETTE.brassDark; ctx.lineWidth = 5; ctx.stroke();
+  // the three brass valve rings, mounted on the facade
+  ctx.save();
+  ctx.translate(448, 438); ctx.scale(0.52, 0.52); ctx.translate(-LAYOUT.rings.cx, -LAYOUT.rings.cy);
+  drawValveRings(ctx, { ...state, room: 'valve', rings: [0, 3, 6], ringLocked: [true, false, false], flags: { ...state.flags, masterInserted: true } }, t);
+  ctx.restore();
+
+  /* --- the escape hatch: brightest thing in the frame --- */
+  const doorGlow = ctx.createRadialGradient(655, 470, 20, 655, 470, 240);
+  doorGlow.addColorStop(0, 'rgba(190,245,255,0.55)'); doorGlow.addColorStop(1, 'rgba(70,200,230,0)');
+  ctx.fillStyle = doorGlow; ctx.fillRect(410, 230, 490, 420);
+  const doorGrad = ctx.createLinearGradient(0, 348, 0, 612);
+  doorGrad.addColorStop(0, '#fff6da'); doorGrad.addColorStop(0.55, '#bdf0ff'); doorGrad.addColorStop(1, '#46c8e6');
+  ctx.beginPath(); // arched hatch, open and pouring light
+  ctx.moveTo(605, 612); ctx.lineTo(605, 400);
+  ctx.arc(655, 400, 50, Math.PI, 0);
+  ctx.lineTo(705, 612); ctx.closePath();
+  ctx.fillStyle = doorGrad; ctx.fill();
+  ctx.strokeStyle = PALETTE.brassBright; ctx.lineWidth = 9; ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,67,26,0.75)'; ctx.lineWidth = 5; // hatch ribs + wheel
+  ctx.beginPath(); ctx.moveTo(655, 352); ctx.lineTo(655, 612); ctx.stroke();
+  ctx.beginPath(); ctx.arc(655, 492, 30, 0, 7); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(625, 492); ctx.lineTo(685, 492);
+  ctx.moveTo(655, 462); ctx.lineTo(655, 522);
   ctx.stroke();
-  text(ctx, 'SALTGLASS PUMPHOUSE', 640, 108, 64, PALETTE.brassBright, 'center');
-  text(ctx, 'The tide climbs a step for every mistake.', 640, 160, 27, PALETTE.cream, 'center', '600');
-  text(ctx, 'Balance 3 brass valves through 6 flooded rooms before the lantern shorts at 2.40 m.', 640, 198, 22, PALETTE.cyan, 'center', '600');
-  text(ctx, '18 puzzles · 4 cross-locked chains · codes re-derived every run', 640, 232, 19, PALETTE.muted, 'center', '600');
+  rr(ctx, 576, 300, 158, 40, 10); // label plate over the hatch
+  ctx.fillStyle = 'rgba(8,14,22,0.92)'; ctx.fill();
+  ctx.strokeStyle = PALETTE.brassBright; ctx.lineWidth = 3; ctx.stroke();
+  text(ctx, '⇧ ESCAPE', 655, 321, 26, PALETTE.brassBright, 'center');
+
+  /* --- keeper's boat, chained at the dock (left) --- */
+  ctx.fillStyle = '#2c2115';
+  ctx.beginPath();
+  ctx.moveTo(66, 522); ctx.lineTo(292, 522); ctx.lineTo(248, 578); ctx.lineTo(108, 578);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = PALETTE.brassDark; ctx.lineWidth = 5;
+  ctx.beginPath(); ctx.moveTo(178, 522); ctx.lineTo(178, 388); ctx.stroke();
+  ctx.fillStyle = 'rgba(233,220,188,0.88)';
+  ctx.beginPath(); ctx.moveTo(186, 396); ctx.lineTo(262, 512); ctx.lineTo(186, 512); ctx.closePath(); ctx.fill();
+  text(ctx, '⛓', 178, 548, 30, PALETTE.muted, 'center');
+
+  /* --- floodwater over everything below the line --- */
+  ctx.beginPath();
+  ctx.moveTo(0, waterY);
+  for (let px = 0; px <= 1280; px += 16) ctx.lineTo(px, waterY + Math.sin(px / 55 + t * 2.2) * 4);
+  ctx.lineTo(1280, 800); ctx.lineTo(0, 800); ctx.closePath();
+  const waterGrad = ctx.createLinearGradient(0, waterY, 0, 800);
+  waterGrad.addColorStop(0, 'rgba(70,200,230,0.42)');
+  waterGrad.addColorStop(1, 'rgba(16,84,128,0.78)');
+  ctx.fillStyle = waterGrad; ctx.fill();
+  ctx.strokeStyle = 'rgba(190,242,255,0.95)'; ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let px = 0; px <= 1280; px += 16) {
+    const wy = waterY + Math.sin(px / 55 + t * 2.2) * 4;
+    if (px === 0) ctx.moveTo(px, wy); else ctx.lineTo(px, wy);
+  }
+  ctx.stroke();
+  // light reflections: hatch cyan, lantern gold
+  for (const [rx, color] of [[655, 'rgba(190,245,255,0.5)'], [955, 'rgba(242,193,78,0.45)']]) {
+    ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    for (let i = 0; i < 4; i++) {
+      const ry = waterY + 22 + i * 26;
+      const spread = 26 + i * 20;
+      ctx.beginPath();
+      ctx.moveTo(rx - spread + Math.sin(t * 3 + i * 1.7) * 8, ry);
+      ctx.lineTo(rx + spread + Math.sin(t * 3 + i * 1.7) * 8, ry);
+      ctx.stroke();
+    }
+  }
+
+  /* --- title, stakes strip, mode cards --- */
+  text(ctx, 'SALTGLASS PUMPHOUSE', 640, 54, 68, PALETTE.brassBright, 'center');
+  rr(ctx, 130, 94, 1020, 48, 24);
+  ctx.fillStyle = 'rgba(8,14,22,0.88)'; ctx.fill();
+  ctx.strokeStyle = PALETTE.cyan; ctx.lineWidth = 3; ctx.stroke();
+  text(ctx, '6 ROOMS · 18 LOCKS · +0.18m PER MISTAKE · ESCAPE BEFORE 2.40m', 640, 119, 30, '#d9f6ff', 'center');
   for (const card of MODE_CARDS) {
     const m = MODES[card.id];
-    panel(ctx, card.x, card.y, card.w, card.h, 'rgba(20,30,42,0.94)', card.id === 'storm' ? PALETTE.red : PALETTE.brass);
-    text(ctx, card.id === 'keeper' ? '🕯' : card.id === 'storm' ? '⛈' : '📚', card.x + card.w / 2, card.y + 42, 40, PALETTE.cream, 'center');
-    text(ctx, m.name, card.x + card.w / 2, card.y + 88, 29, PALETTE.brassBright, 'center');
-    wrap(ctx, m.tagline, card.x + 26, card.y + 122, card.w - 52, 17, PALETTE.muted, 22);
+    panel(ctx, card.x, card.y, card.w, card.h, 'rgba(16,26,38,0.96)', card.id === 'storm' ? PALETTE.red : PALETTE.brass);
+    text(ctx, `${card.id === 'keeper' ? '🕯' : card.id === 'storm' ? '⛈' : '📚'}  ${m.name}`, card.x + card.w / 2, card.y + 34, 30, PALETTE.brassBright, 'center');
+    wrap(ctx, m.tagline, card.x + 28, card.y + 72, card.w - 56, 17, PALETTE.cream, 22);
   }
-  text(ctx, 'Click a mode to begin · mouse + keyboard · H hint · M map', 640, 660, 19, PALETTE.muted, 'center', '600');
+  text(ctx, 'Click a mode to begin — or press Enter for Keeper · mouse + keyboard · H hint · M map', 640, 772, 18, PALETTE.muted, 'center', '600');
 }
 
 /* ---------------- master draw ---------------- */
