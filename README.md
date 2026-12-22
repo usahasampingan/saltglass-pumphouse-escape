@@ -1,4 +1,4 @@
-# Saltglass Pumphouse — Every Mistake Raises the Tide
+# The Saltglass Pumphouse — Every Mistake Raises the Tide
 
 ![make.fun](https://make.fun/badge/best-escape-room-game-20261221-1600.svg)
 ![rank](https://make.fun/badge/best-escape-room-game-20261221-1600/usahasampingan/saltglass-pumphouse-escape/rank.svg)
@@ -48,6 +48,10 @@ water one visible step closer to the lantern.
   only the clues you have actually earned — receiver frequency, morse digits,
   etched numerals, pressure order, deduced ring targets — beside a per-room
   progress sketch. Unearned pages stay blank; the journal never leaks a code.
+- **Keeper grade & three endings**: the HUD grades the run live (S/A/B/C/D,
+  falling with every mistake, hint and metre of tide), the journal warns when
+  one more mistake drops the letter, and the spillway remembers how you left —
+  *The Dry Keeper*, *The Wet Escape*, or *The Drowned Lantern* at 2.40 m.
 - **Synthesised foley**: brass clicks, telegraph pulses, the surge of a mistake —
   all WebAudio, no audio files. Canvas 2D art, fully offline, no dependencies.
 
@@ -98,6 +102,7 @@ states are genuine mid-game positions. 29 checks, all passing.
 - `game/src/clues/KeeperJournal.js` — earned-clue journal (J) and per-room progress sketch
 - `game/src/inventory/InventoryCombiner.js` — satchel, item catalogue, combine recipes
 - `game/src/modes/TideStakesAndHints.js` — modes, tide penalty, hints, outcome
+- `game/src/modes/EscapeGradeAndEndings.js` — live keeper grade (S/A/B/C/D), three endings
 - `game/src/feedback/FoleyAudioSynth.js` — WebAudio foley
 - `game/src/state/EscapeStateStore.js` — state factory, serialisation, screenshot states
 - `scripts/verify_puzzle_graph.mjs` — solvability verification

@@ -10,6 +10,7 @@ import { MODES, applyTidePenalty, MISTAKE_PENALTY_M, isBlackout } from '../game/
 import { combineItems, addItem, SATCHEL_CAPACITY } from '../game/src/inventory/InventoryCombiner.js';
 import { cluesRevealed, deducedRingTargets } from '../game/src/clues/ClueDependencyLedger.js';
 import { journalEntries, journalBlankPages, roomProgress } from '../game/src/clues/KeeperJournal.js';
+import { ENDINGS, gradeFor, endingFor, gradeLine } from '../game/src/modes/EscapeGradeAndEndings.js';
 
 let checks = 0;
 const check = (fn, label) => { fn(); checks++; console.log(`  ok ${label}`); };
@@ -186,5 +187,29 @@ check(() => {
   assert.equal(round.flags.escaped, true);
   assert.equal(round.hintsLeft, Infinity, 'free hints survive serialisation');
 }, 'state serialises and restores');
+
+check(() => {
+  assert.equal(gradeFor(shotState('cover', 7)).letter, 'B', 'cover run projects grade B');
+  assert.equal(gradeFor(shotState('telegraph', 7)).letter, 'A', 'telegraph run projects grade A');
+  assert.match(gradeLine(shotState('telegraph', 7)), /grade A — one more mistake drops it to B/);
+  const perfect = createInitialState({ seed: 7 });
+  assert.equal(gradeFor(perfect).letter, 'S', 'flawless dry run is grade S');
+  let last = 101;
+  for (let m = 0; m <= 6; m++) {
+    const g = gradeFor({ ...perfect, mistakes: m, tide: 0.85 + m * 0.18 });
+    assert.ok(g.score < last, 'every mistake strictly lowers the grade score');
+    last = g.score;
+  }
+}, 'keeper grade projects live and falls with every mistake');
+
+check(() => {
+  assert.equal(ENDINGS.length, 3, 'three endings');
+  assert.equal(endingFor(shotState('telegraph', 7)).id, 'dry', 'low tide, one mistake: Dry Keeper pace');
+  assert.equal(endingFor(shotState('storm', 7)).id, 'wet', 'storm surge heads for the Wet Escape');
+  const drowned = shotState('storm', 7);
+  drowned.tide = 2.4; drowned.flags.lost = true;
+  assert.equal(endingFor(drowned).id, 'drowned', '2.40 m is the Drowned Lantern');
+  assert.equal(gradeFor(shotState('storm', 7)).letter, 'D', 'storm run projects grade D');
+}, 'three endings: dry keeper, wet escape, drowned lantern');
 
 console.log(`\nAll ${checks} checks passed — 18/18 nodes, 3 modes, every seed escapable.`);
